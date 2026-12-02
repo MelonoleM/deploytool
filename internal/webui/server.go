@@ -238,8 +238,9 @@ func (s *Server) bootstrap(w http.ResponseWriter, r *http.Request) {
 }
 
 // provisioned reports whether installation is complete: every enabled service has
-// reached a settled state (installed, running, or stopped). A service that never
-// finished installing, or that failed, keeps the console in the first-run flow.
+// reached a settled state (installed, running, stopped, or start-failed). A
+// service that never finished installing, or that failed to install, keeps the
+// console in the first-run flow.
 func (s *Server) provisioned() bool {
 	o := s.orchestrator()
 	for _, svc := range o.Config.Services {
@@ -251,7 +252,7 @@ func (s *Server) provisioned() bool {
 			return false
 		}
 		switch rec.State {
-		case string(engine.Installed), string(engine.Running), string(engine.Stopped):
+		case string(engine.Installed), string(engine.Running), string(engine.Stopped), string(engine.StartFailed):
 		default:
 			return false
 		}

@@ -442,7 +442,7 @@ func (o *Orchestrator) startOne(ctx context.Context, s config.Service) error {
 	}
 	okHealth, why := process.Check(ctx, s.Healthcheck, pid)
 	if !okHealth {
-		rec.State = string(Failed)
+		rec.State = string(StartFailed)
 		rec.Reason = why
 		_ = o.Store.Put(s.Name, rec)
 		return fmt.Errorf("health check: %s", why)
@@ -462,7 +462,7 @@ func (o *Orchestrator) startConsole(ctx context.Context, s config.Service) error
 	}
 	e := process.RunConsole(ctx, s.Start, s.Workdir, s.Env)
 	if e != nil {
-		rec.State, rec.Reason = string(Failed), "console process exited: "+e.Error()
+		rec.State, rec.Reason = string(StartFailed), "console process exited: "+e.Error()
 	} else {
 		rec.State, rec.Reason = string(Stopped), "console process exited"
 	}
@@ -515,6 +515,7 @@ func (o *Orchestrator) status(ctx context.Context, s config.Service) adapter.Ser
 	if !ok {
 		return adapter.ServiceStatus{Name: s.Name, Reason: "not installed"}
 	}
+	failed := rec.State == string(Failed) || rec.State == string(StartFailed)
 	run := process.Alive(rec.PID)
 	// Services without a start command are file-only; there is no process state to
 	// report, so they fall through to the configured health check.
@@ -528,13 +529,13 @@ func (o *Orchestrator) status(ctx context.Context, s config.Service) adapter.Ser
 		if rec.Reason != "" {
 			why = rec.Reason
 		}
-		return adapter.ServiceStatus{Name: s.Name, Installed: true, Reason: why}
+		return adapter.ServiceStatus{Name: s.Name, Installed: true, Failed: failed, Reason: why}
 	}
-	healthy, why := process.Check(ctx, s.Healthcheck, rec.PID)
+	healthy, why := process.CheckOnce(ctx, s.Healthcheck, rec.PID)
 	if rec.Reason != "" {
 		why = rec.Reason
 	}
-	return adapter.ServiceStatus{Name: s.Name, Installed: true, Running: run, Healthy: healthy, Reason: why}
+	return adapter.ServiceStatus{Name: s.Name, Installed: true, Running: run, Healthy: healthy, Failed: failed, Reason: why}
 }
 func (o *Orchestrator) executeSteps(ctx context.Context, s config.Service, steps []config.Step) ([]state.Inverse, []state.FileEntry, error) {
 	out := []state.Inverse{}

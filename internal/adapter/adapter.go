@@ -12,6 +12,7 @@ type ServiceStatus struct {
 	Running    bool   `json:"running"`
 	Healthy    bool   `json:"healthy"`
 	Skipped    bool   `json:"skipped"`
+	Failed     bool   `json:"failed,omitempty"`
 	Reason     string `json:"reason,omitempty"`
 	RolledBack bool   `json:"rolled_back,omitempty"`
 }

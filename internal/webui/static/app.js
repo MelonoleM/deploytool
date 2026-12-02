@@ -19,6 +19,7 @@ const state = {
 const statusMeta = {
   healthy: { label: "运行中", pill: "healthy", dot: "healthy" },
   unhealthy: { label: "异常", pill: "unhealthy", dot: "unhealthy" },
+  failed: { label: "失败", pill: "failed", dot: "unhealthy" },
   stopped: { label: "已停止", pill: "stopped", dot: "stopped" },
   skipped: { label: "已禁用", pill: "skipped", dot: "skipped" },
   missing: { label: "未安装", pill: "missing", dot: "stopped" },
@@ -27,6 +28,7 @@ const statusMeta = {
 function classify(svc) {
   const st = svc.status || {};
   if (st.skipped) return "skipped";
+  if (st.failed) return "failed";
   if (st.healthy) return "healthy";
   if (st.running) return "unhealthy";
   if (st.installed) return "stopped";
@@ -111,8 +113,8 @@ async function init() {
     state.mode = { native: false, portal: "" };
   }
   state.view = state.boot.provisioned ? "maintenance" : "onboarding";
-  await refresh();
   showView();
+  await refresh();
   if (!state.boot.provisioned) {
     showWelcome();
     return;

@@ -153,4 +153,10 @@ func TestProvisionedTracksCompletion(t *testing.T) {
 	if s.provisioned() {
 		t.Fatal("a failed service must keep the console unprovisioned")
 	}
+	if err := o.Store.Put("app", state.ServiceRecord{State: string(engine.StartFailed)}); err != nil {
+		t.Fatal(err)
+	}
+	if !s.provisioned() {
+		t.Fatal("a start-failed (installed) service should keep the console provisioned")
+	}
 }

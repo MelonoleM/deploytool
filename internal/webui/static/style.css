@@ -186,6 +186,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 20px; }
 .pill { font-size: 12px; border-radius: 999px; padding: 3px 10px; font-weight: 550; }
 .pill.healthy { background: var(--green-soft); color: var(--green); }
 .pill.unhealthy { background: var(--red-soft); color: var(--red); }
+.pill.failed { background: var(--red-soft); color: var(--red); }
 .pill.stopped { background: var(--bg); color: var(--muted); }
 .pill.skipped { background: var(--amber-soft); color: var(--amber); }
 .pill.missing { background: var(--bg); color: var(--gray); }

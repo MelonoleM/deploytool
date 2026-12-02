@@ -44,6 +44,20 @@ func Check(ctx context.Context, h config.Healthcheck, pid int) (bool, string) {
 	}
 	return false, "health check exhausted"
 }
+
+// CheckOnce performs a single health probe with a short timeout and no retry
+// loop. Periodic status reporting uses it so a service that is still failing its
+// startup retries does not block the whole status/overview request.
+func CheckOnce(ctx context.Context, h config.Healthcheck, pid int) (bool, string) {
+	if h.Type == "" {
+		return true, "no healthcheck configured"
+	}
+	timeout := h.Timeout
+	if timeout <= 0 {
+		timeout = 2 * time.Second
+	}
+	return once(ctx, h, pid, timeout)
+}
 func once(ctx context.Context, h config.Healthcheck, pid int, t time.Duration) (bool, string) {
 	switch h.Type {
 	case "process":
