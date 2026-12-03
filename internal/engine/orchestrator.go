@@ -517,9 +517,13 @@ func (o *Orchestrator) status(ctx context.Context, s config.Service) adapter.Ser
 	}
 	failed := rec.State == string(Failed) || rec.State == string(StartFailed)
 	run := process.Alive(rec.PID)
-	// Services without a start command are file-only; there is no process state to
-	// report, so they fall through to the configured health check.
-	if !run && strings.TrimSpace(s.Start) != "" {
+	// An endpoint/script health check is the source of truth for daemonized
+	// services: nginx started via a wrapper script forks and returns, leaving the
+	// tracked PID dead while the service keeps serving. For those, probe the
+	// endpoint even when the PID is gone. For process-type or missing health
+	// checks, fall back to the recorded PID.
+	endpointProbe := s.Healthcheck.Type == "http" || s.Healthcheck.Type == "tcp" || s.Healthcheck.Type == "script"
+	if !run && strings.TrimSpace(s.Start) != "" && !endpointProbe {
 		// Probing a deliberately stopped service would only report a connection
 		// refusal, which reads as a fault instead of the state the operator asked for.
 		why := "stopped"
@@ -534,6 +538,9 @@ func (o *Orchestrator) status(ctx context.Context, s config.Service) adapter.Ser
 	healthy, why := process.CheckOnce(ctx, s.Healthcheck, rec.PID)
 	if rec.Reason != "" {
 		why = rec.Reason
+	}
+	if endpointProbe {
+		run = healthy
 	}
 	return adapter.ServiceStatus{Name: s.Name, Installed: true, Running: run, Healthy: healthy, Failed: failed, Reason: why}
 }
