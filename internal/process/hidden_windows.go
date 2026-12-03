@@ -10,3 +10,10 @@ import "syscall"
 func HiddenProcAttr() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{HideWindow: true}
 }
+
+func backgroundProcAttr() *syscall.SysProcAttr {
+	return &syscall.SysProcAttr{HideWindow: true}
+}
+
+// killGroup is unused on Windows, where Stop relies on taskkill /T /F instead.
+func killGroup(pid int, sig syscall.Signal) error { return nil }

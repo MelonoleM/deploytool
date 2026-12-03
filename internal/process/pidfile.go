@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 func Run(command, workdir string) (int, error) {
@@ -32,7 +33,7 @@ func RunBackground(command, workdir, logPath string, env map[string]string, pidP
 	} else {
 		c = exec.Command("sh", "-c", command)
 	}
-	c.SysProcAttr = HiddenProcAttr()
+	c.SysProcAttr = backgroundProcAttr()
 	c.Dir = workdir
 	if merged := mergeEnv(env); merged != nil {
 		c.Env = merged
@@ -59,6 +60,9 @@ func RunBackground(command, workdir, logPath string, env map[string]string, pidP
 	if e := c.Start(); e != nil {
 		return 0, e
 	}
+	// Reap the child when it exits so it does not linger as a zombie and Alive
+	// keeps reporting it as running.
+	go func() { _ = c.Wait() }()
 	pid := c.Process.Pid
 	if pidPath != "" {
 		if e := os.MkdirAll(filepath.Dir(pidPath), 0755); e != nil {
@@ -148,16 +152,24 @@ func Stop(command, workdir string, pid int) error {
 	if pid <= 0 {
 		return nil
 	}
-	p, e := os.FindProcess(pid)
-	if e != nil {
-		return e
-	}
 	if runtime.GOOS == "windows" {
 		c := exec.Command("taskkill", "/PID", strconv.Itoa(pid), "/T", "/F")
 		c.SysProcAttr = HiddenProcAttr()
 		return c.Run()
 	}
-	return p.Signal(syscall.SIGTERM)
+	// Signal the whole process group (the launcher gives each service its own
+	// group), then escalate to SIGKILL after a short grace period so a service
+	// that forked children cannot outlive the stop.
+	if err := killGroup(pid, syscall.SIGTERM); err != nil {
+		return err
+	}
+	for i := 0; i < 30; i++ {
+		if !Alive(pid) {
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return killGroup(pid, syscall.SIGKILL)
 }
 func Alive(pid int) bool {
 	if pid <= 0 {
